@@ -205,7 +205,7 @@ await scenario('command 与 manual-compaction 进入统一工作折叠', async (
   row.dispatchEvent('click')
   await env.tick()
   const chip = command.querySelector('.dshcf-chip')
-  assert(chip !== null && chip.textContent.includes('运行了命令'), '展开后生成命令二级 chip')
+  assert(chip !== null && chip.textContent.includes('Ran command'), 'expanded command chip is rendered')
   assert(!chip.classList.contains('dshcf-has-body'), '命令卡 chip 不误判 has-body（避免折叠态 32px 悬空间距）')
   chip.dispatchEvent('click')
   await env.tick()
@@ -329,7 +329,7 @@ await scenario('context 与工具保持两个独立二级块', async () => {
   await env.tick()
   const chips = flow.querySelectorAll('.dshcf-chip')
   assert(chips.length === 2, 'context 与 tool 各有一个 chip', `chips=${chips.length}`)
-  assert(chips.some(chip => chip.textContent.includes('上下文注入')), '存在独立上下文注入摘要')
+  assert(chips.some(chip => chip.textContent.includes('Context injected')), 'independent context summary is rendered')
   const css = document.getElementById('dshcf-style')?.textContent ?? ''
   assert(/\.dshcf-chip\.dshcf-flow-chip\s*\{\s*margin-bottom:\s*0;\s*\}/.test(css), 'flow 级 context chip 不叠加宿主 row-gap')
   cleanup()
@@ -382,7 +382,7 @@ await scenario('官方回合时长优先于本地 running 计时', async () => {
   await env.tick()
   toolRow.querySelector('[data-tool]').setAttribute('data-state', 'ok')
   await env.tick()
-  assert(flow.querySelector('.dshcf-processed')?.textContent.includes('已处理 16秒'), '完成态采用宿主官方时长')
+  assert(flow.querySelector('.dshcf-processed')?.textContent.includes('Processed 16s'), 'completed row uses the host duration')
   cleanup()
 })
 
@@ -425,7 +425,7 @@ await scenario('左栏切换时旧 flow 断连可由容器 mutation 接管新 fl
   env.flushRaf()
 
   const rows = nextFlow.querySelectorAll('.dshcf-processed')
-  assert(rows.length === 1 && rows[0].textContent.includes('已处理 3秒'), '新会话无需刷新即生成一级行')
+  assert(rows.length === 1 && rows[0].textContent.includes('Processed 3s'), 'new session renders its processed row without refresh')
   assert(flow.querySelectorAll('.dshcf-processed').length === 0, '旧会话插件行已清理')
   assert(nextTool.style.display === 'none' && nextFinal.style.display === '', '新 flow 折叠状态完整')
   cleanup()
