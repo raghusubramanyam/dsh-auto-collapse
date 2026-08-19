@@ -33,7 +33,7 @@
  */
 
 const STYLE_ID = 'dshcf-style'
-const NATIVE_THINK_LABEL = '思考'
+const NATIVE_THINK_LABEL = 'Thinking'
 const CONTEXT_LABEL = 'Context injected'
 
 /** 工具名（data-tool 属性）→ 展示名，与官方 tool-call-model 的标题对齐。 */
@@ -1605,32 +1605,31 @@ function isThinkRow(row: HTMLElement): boolean {
   return row.matches('[data-variant="think"]') && !row.hasAttribute('data-tool')
 }
 
-/** 从回合尾时间戳消息解析官方耗时（"用时 33秒" / "用时 2分05秒"），
- * 历史会话加载时没有本地 running 起点，用它补上 "已处理 {时长}"。 */
+/** Parses the native English turn duration (`Ran for 33s` / `Ran for 2m 05s`). */
 function parseTurnDuration(boundary: HTMLElement): number | undefined {
   const text = boundary.textContent ?? ''
-  // 旧格式：turn-tail 带 "用时 33秒" / "用时 2分05秒"。
-  const m = text.match(/用时\s*(\d+)分(\d+)秒|用时\s*(\d+)秒/)
+  const m = text.match(/Ran for\s*(?:(\d+)m\s*)?(\d+)s/)
   if (m !== null) {
-    // 用时 X分Y秒 / 用时 X秒（m[1]/m[2] 与 m[3] 互斥，无其他可达分支）。
-    if (m[1] !== undefined && m[2] !== undefined) return Number(m[1]) * 60000 + Number(m[2]) * 1000
-    if (m[3] !== undefined) return Number(m[3]) * 1000
-    return undefined
+    return (Number(m[1] ?? 0) * 60 + Number(m[2])) * 1000
   }
-  // 新格式：turn-tail 只有结束时间（"8月14日 22:11 · 66 tok/s"），
-  // 回合开始时间在用户消息的 timeStart（"8月14日 21:56"）——取差值。
+  // The native turn tail otherwise has only an end clock (`8/14 22:11 · 66 tok/s`).
   const end = parseTimeText(text)
   const start = findTurnStart(boundary)
   if (end !== undefined && start !== undefined && end > start) return end - start
   return undefined
 }
 
-/** 解析 DSH 时间文本（"8月14日 21:56" / "2026年8月14日 22:11"）。 */
+/** Parses DSH's English local clocks (`8/14 22:11` / `2026-8-14 22:11`). */
 function parseTimeText(text: string): number | undefined {
-  const m = text.match(/(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日\s*(\d{1,2}):(\d{2})/)
+  const m = text.match(/(?:(\d{4})-)?(\d{1,2})\/(\d{1,2})\s*(\d{1,2}):(\d{2})|(?:(\d{4})-)?(\d{1,2})-(\d{1,2})\s*(\d{1,2}):(\d{2})/)
   if (m === null) return undefined
-  const year = m[1] !== undefined ? Number(m[1]) : new Date().getFullYear()
-  const t = new Date(year, Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])).getTime()
+  const [, slashYear, slashMonth, slashDay, slashHour, slashMinute, dashYear, dashMonth, dashDay, dashHour, dashMinute] = m
+  const year = Number(slashYear ?? dashYear ?? new Date().getFullYear())
+  const month = Number(slashMonth ?? dashMonth)
+  const day = Number(slashDay ?? dashDay)
+  const hour = Number(slashHour ?? dashHour)
+  const minute = Number(slashMinute ?? dashMinute)
+  const t = new Date(year, month - 1, day, hour, minute).getTime()
   return Number.isNaN(t) ? undefined : t
 }
 

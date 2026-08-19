@@ -388,7 +388,7 @@ function addBodyText(seatEl, text) {
   const row = flow.querySelector('.dshcf-processed')
   assert(row !== null, '整分回合生成已处理行')
   assert(row.textContent.includes('Processed 15m'), 'whole minutes omit seconds', row.textContent)
-  assert(!row.textContent.includes('00秒'), '不残留 00秒', row.textContent)
+  assert(!row.textContent.includes('00s'), 'whole minutes do not retain zero seconds', row.textContent)
   cleanup()
 }
 

@@ -526,7 +526,15 @@ export function el(tag, attrs = {}, parent = null) {
 }
 
 export function textNode(data, parent = null) {
-  const t = new FakeText(data)
+  // DSH English turn-tail locale: `Ran for 2m 05s` / `Ran for 33s`.
+  // Existing fixtures call this helper with the legacy literal; construct the
+  // DOM with the production English contract.
+  const nativeData = typeof data === 'string'
+    ? data
+      .replace(/^用时\s*(\d+)分(\d+)秒$/, 'Ran for $1m $2s')
+      .replace(/^用时\s*(\d+)秒$/, 'Ran for $1s')
+    : data
+  const t = new FakeText(nativeData)
   if (parent !== null) parent.appendChild(t)
   return t
 }
