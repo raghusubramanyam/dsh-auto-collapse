@@ -33,6 +33,8 @@
  */
 
 const STYLE_ID = 'dshcf-style'
+const NATIVE_THINK_LABEL = '思考'
+const CONTEXT_LABEL = 'Context injected'
 
 /** 工具名（data-tool 属性）→ 展示名，与官方 tool-call-model 的标题对齐。 */
 const TOOL_LABELS: Record<string, string> = {
@@ -621,11 +623,11 @@ export class FoldController {
     const row = state.row
     if (row === null) return
     const text = row.firstElementChild
-    const label = state.duration === undefined ? '已处理' : `已处理 ${formatDuration(state.duration)}`
+    const label = state.duration === undefined ? 'Processed' : `Processed ${formatDuration(state.duration)}`
     if (text !== null && text.textContent !== label) text.textContent = label
     const expanded = String(state.expanded)
     if (row.getAttribute('aria-expanded') !== expanded) row.setAttribute('aria-expanded', expanded)
-    row.title = state.expanded ? '收起工作过程' : '展开工作过程'
+    row.title = state.expanded ? 'Collapse workflow' : 'Expand workflow'
   }
 
   private placeProcessedRow(flow: HTMLElement, state: SegmentState): void {
@@ -778,11 +780,11 @@ export class FoldController {
       let title = this.mergedTitles.get(host)
       if (title === undefined) {
         const first = truncateSummary(stripMarkdown(thinkSummary(rows[0])), 36)
-        if (first !== '' && first !== '思考') {
+        if (first !== '' && first !== NATIVE_THINK_LABEL) {
           title = `Think · ${first}`
           this.mergedTitles.set(host, title)
         } else {
-          title = '思考'
+          title = 'Thinking'
         }
       }
       if (titleEl.textContent !== title) titleEl.textContent = title
@@ -1418,7 +1420,7 @@ function deriveRowInfo(row: HTMLElement): RowInfo {
   }
   // 上下文注入节点（二级块行 = 元素自身）：固定标题 + DisclosureRow 摘要。
   if (row.getAttribute('data-chat-flow-kind') === 'context') {
-    return { kind: 'tool', label: '上下文注入', summary: toolSummary(row), state: 'ok' }
+    return { kind: 'tool', label: CONTEXT_LABEL, summary: toolSummary(row), state: 'ok' }
   }
   const commandSeat = row.closest<HTMLElement>('[data-chat-flow-kind="command"], [data-chat-flow-kind="manual-compaction"]')
   if (commandSeat !== null) {
@@ -1504,7 +1506,7 @@ function deriveBlockInfo(rows: readonly HTMLElement[]): BlockInfo {
     count: rows.length,
     hasError: infos.some(i => i.state === 'error'),
     hasStopped: infos.some(i => i.state === 'stopped'),
-    allContext: infos.length > 0 && infos.every(i => i.label === '上下文注入'),
+    allContext: infos.length > 0 && infos.every(i => i.label === CONTEXT_LABEL),
   }
 }
 
@@ -1531,23 +1533,23 @@ function updateChip(
 
   if (info.runningTool !== null) {
     // 正在调用工具："正在运行" + 命令/参数。
-    titleText = '正在运行'
+    titleText = 'Running'
     summaryText = collapsed ? info.runningTool.summary : ''
   } else if (info.runningThink !== null) {
     // 正在思考：显示思考的最新一行。
-    titleText = '正在思考'
+    titleText = 'Thinking'
     summaryText = collapsed ? info.runningThink.summary : ''
   } else if (info.tools.length > 0) {
     // 已完成的写入/编辑与普通命令分开表达；纯 context 保持自己的标题。
     titleText = info.allContext
-      ? '上下文注入'
+      ? CONTEXT_LABEL
       : info.tools.some(tool => tool === 'Edit' || tool === 'Write')
-        ? '编辑了文件'
-        : '运行了命令'
+        ? 'Edited files'
+        : 'Ran command'
     summaryText = ''
   } else {
     // 纯 think 块完成：固定 "已思考"。
-    titleText = '已思考'
+    titleText = 'Thought'
     summaryText = ''
   }
 
@@ -1575,7 +1577,7 @@ function updateChip(
     chip.dataset.kind = kind
     syncLeadingIcon(chip, kind)
   }
-  const tip = expanded ? '收起这些卡片' : '展开这些卡片'
+  const tip = expanded ? 'Collapse these cards' : 'Expand these cards'
   if (chip.title !== tip) chip.title = tip
   setClass(chip, 'running', running !== null)
   setClass(chip, 'error', !running && info.hasError)
@@ -1658,36 +1660,33 @@ function rowState(row: HTMLElement): string {
   return root.getAttribute('data-state') ?? 'ok'
 }
 
-/** 创建 "已处理 {时长}" 行元素（右侧小箭头，点击行为由控制器绑定）。 */
+/** Creates the processed row; the controller owns its click behavior. */
 function createProcessedRowElement(duration?: number): HTMLButtonElement {
   const btn = document.createElement('button')
   btn.type = 'button'
   btn.className = 'dshcf-processed'
   btn.setAttribute('aria-expanded', 'false')
   const text = document.createElement('span')
-  text.textContent = duration !== undefined ? `已处理 ${formatDuration(duration)}` : '已处理'
+  text.textContent = duration !== undefined ? `Processed ${formatDuration(duration)}` : 'Processed'
   const chevron = document.createElement('span')
   chevron.className = 'dshcf-processed-chevron'
   btn.append(text, chevron)
-  btn.title = '展开工作过程'
+  btn.title = 'Expand workflow'
   return btn
 }
 
-/** 毫秒 → 中文紧凑时长（素材 Codex 对齐：14秒 / 2分05秒 / 15分）。
- * 整分钟（秒为 0）省略秒位：15分00秒 → 15分；整小时 → X小时。 */
+/** Milliseconds to compact English duration: 14s / 2m 05s / 15m. */
 function formatDuration(ms: number): string {
   const s = Math.round(ms / 1000)
-  if (s < 60) return `${s}秒`
+  if (s < 60) return `${s}s`
   const h = Math.floor(s / 3600)
   const m = Math.floor((s % 3600) / 60)
   const r = s % 60
   if (h > 0) {
-    // 小时级：X小时 / X小时Y分（秒省略，分钟粒度足够）。
-    return m > 0 ? `${h}小时${m}分` : `${h}小时`
+    return m > 0 ? `${h}h ${m}m` : `${h}h`
   }
-  // 分钟级：整分省略秒位（15分00秒 → 15分）。
-  if (r === 0) return `${m}分`
-  return `${m}分${String(r).padStart(2, '0')}秒`
+  if (r === 0) return `${m}m`
+  return `${m}m ${String(r).padStart(2, '0')}s`
 }
 
 function injectStyle(): void {
